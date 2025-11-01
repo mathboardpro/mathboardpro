@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MATHBOARD</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <style>
+        /* --- CSS: Estilos principales --- */
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            background-color: #f5f5f5;
+            overflow: hidden;
+        }
+
+        #app-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        #toolbar {
+            width: 65px;
+            background-color: #ffffff;
+            padding-top: 20px;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto; 
+            flex-shrink: 0; 
+        }
+
+        .tool-group {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            width: 100%;
+            text-align: center;
+        }
+
+        .tool-button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 10px;
+            font-size: 1.25rem;
+            color: #555;
+            margin: 3px 0;
+            transition: color 0.2s, background-color 0.2s;
+            border-radius: 5px;
+            display: block;
+            width: 100%;
+        }
+
+        .tool-button:hover, .tool-button.active {
+            color: #007bff;
+            background-color: #e6f0ff;
+        }
+        
+        /* Paleta de colores */
+        #color-palette {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+        }
+
+        .color-swatch {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            margin-bottom: 5px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            box-shadow: 0 0 0 1px #ccc;
+            transition: transform 0.1s, border-color 0.1s;
+        }
+
+        .color-swatch.active {
+            border-color: #007bff;
+            transform: scale(1.1);
+        }
+
+        /* Controles de grosor */
+        #controls-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+        }
+        
+        #controls-group input[type="range"] {
+            width: 90%; 
+            margin: 5px 0;
+            padding: 0;
+        }
+
+        #workspace {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative; 
+        }
+
+        #pizarra {
+            border: none; 
+            background-color: #ffffff; 
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.05); 
+        }
+
+        #undo-redo-group {
+            display: none;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+            width: 100%;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        #text-input {
+            position: absolute;
+            z-index: 1000;
+            padding: 5px;
+            border: 1px solid #007bff;
+            font-size: 16px;
+            font-family: 'Roboto', sans-serif;
+            display: none; 
+            background: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        
+        <div id="toolbar">
+            
+            <div id="undo-redo-group">
+                <button class="tool-button" onclick="undo()" title="Deshacer (Ctrl+Z)"><i class="fas fa-undo"></i></button>
+                <button class="tool-button" onclick="redo()" title="Rehacer (Ctrl+Y)"><i class="fas fa-redo"></i></button>
+            </div>
+
+            <div id="color-palette">
+                <div class="color-swatch" style="background-color: #000000;" data-color="#000000"></div>
+                <div class="color-swatch active" style="background-color: #000080;" data-color="#000080"></div>
+                <div class="color-swatch" style="background-color: #800000;" data-color="#800000"></div>
+                <div class="color-swatch" style="background-color: #006400;" data-color="#006400"></div>
+                <div class="color-swatch" style="background-color: #4b0082;" data-color="#4b0082"></div>
+            </div>
+
+            <div id="controls-group">
+                <input type="range" id="tamano" min="2" max="30" value="5" title="Grosor del trazo" oninput="updateToolSettings()">
+                <span id="valorTamano" style="font-size: 0.8rem;">5</span> px
+            </div>
+
+
+            <div class="tool-group">
+                <button class="tool-button active" data-tool="lapiz" onclick="setTool('lapiz')" title="Lápiz: Trazo fino y suave"><i class="fas fa-pencil-alt"></i></button>
+                <button class="tool-button" data-tool="boligrafo" onclick="setTool('boligrafo')" title="Pluma: Trazo grueso y opaco"><i class="fas fa-feather-alt"></i></button>
+                <button class="tool-button" data-tool="resaltador" onclick="setTool('resaltador')" title="Resaltador: Semitransparente"><i class="fas fa-highlighter"></i></button>
+                <button class="tool-button" data-tool="borrador" onclick="setTool('borrador')" title="Borrador: Borrado selectivo"><i class="fas fa-eraser"></i></button>
+                <button class="tool-button" data-tool="mover" onclick="setTool('mover')" title="Mover / Seleccionar Objeto (Arrastrar)"><i class="fas fa-arrows-alt"></i></button>
+            </div>
+
+            <div class="tool-group">
+                <button class="tool-button" data-tool="punto" onclick="setTool('punto')" title="Colocar Punto (Coordenada)"><i class="fas fa-dot-circle"></i></button>
+                <button class="tool-button" data-tool="recta_continua" onclick="setTool('recta_continua')" title="Recta Continua"><i class="fas fa-minus"></i></button>
+                <button class="tool-button" data-tool="recta_discontinua" onclick="setTool('recta_discontinua')" title="Recta Discontinua (Asíntotas)"><i class="fas fa-border-style"></i></button>
+                
+                <button class="tool-button" data-tool="circunferencia" onclick="setTool('circunferencia')" title="Circunferencia (Centro y Radio)"><i class="fas fa-circle-notch"></i></button>
+                <button class="tool-button" data-tool="elipse" onclick="setTool('elipse')" title="Elipse (Centro y Ejes)"><i class="fas fa-circle-dot"></i></button>
+                <button class="tool-button" data-tool="hiperbola" onclick="setTool('hiperbola')" title="Hipérbola (Centro y Foco)"><i class="fas fa-grip-lines-vertical"></i></button>
+                <button class="tool-button" data-tool="parabola" onclick="setTool('parabola')" title="Parábola (Vértice y Foco)"><i class="fas fa-angle-up"></i></button>
+
+                <button class="tool-button" data-tool="rectangulo" onclick="setTool('rectangulo')" title="Rectángulo/Cuadrado"><i class="fas fa-square"></i></button>
+                <button class="tool-button" data-tool="arco" onclick="setTool('arco')" title="Arco / Compás"><i class="fas fa-archway"></i></button>
+            </div>
+
+            <div class="tool-group">
+                <button class="tool-button" data-tool="texto" onclick="setTool('texto')" title="Texto (Añadir Ecuaciones)"><i class="fas fa-font"></i></button>
+                <button class="tool-button" onclick="alternarPlanoCartesiano()" title="Plano Cartesiano On/Off"><i class="fas fa-border-all"></i></button>
+                <button class="tool-button" onclick="alternarCuadricula()" title="Cuadrícula On/Off"><i class="fas fa-th-large"></i></button>
+                <button class="tool-button" onclick="limpiarPizarra()" title="Limpiar Todo"><i class="fas fa-trash-alt"></i></button>
+                <button class="tool-button" onclick="descargarPizarra()" title="Descargar PNG"><i class="fas fa-download"></i></button>
+            </div>
+            
+            <div class="tool-group" style="padding-bottom: 5px; border: none;">
+                <button class="tool-button" onclick="scaleX(-1)" title="Escalar X: Valor menor (Zoom In)"><i class="fas fa-arrow-left"></i></button>
+                <button class="tool-button" onclick="scaleX(1)" title="Escalar X: Valor mayor (Zoom Out)"><i class="fas fa-arrow-right"></i></button>
+                <button class="tool-button" onclick="scaleY(-1)" title="Escalar Y: Valor menor (Zoom In)"><i class="fas fa-arrow-down"></i></button>
+                <button class="tool-button" onclick="scaleY(1)" title="Escalar Y: Valor mayor (Zoom Out)"><i class="fas fa-arrow-up"></i></button>
+            </div>
+        </div>
+
+        <div id="workspace">
+            <canvas id="pizarra" width="1200" height="700"></canvas>
+            <input type="text" id="text-input" placeholder="Escribe aquí y presiona Enter">
+        </div>
+    </div>
+
+    <script>
+        // --- CÓDIGO FINAL COMPLETO ---
+        const canvas = document.getElementById('pizarra');
+        const ctx = canvas.getContext('2d');
+        const textInput = document.getElementById('text-input');
+        const TAMANO_CELDA = 30; 
+        const CANVAS_BG_COLOR = '#ffffff'; 
+        const HISTORY_LIMIT = 50; 
+
+        // Variables de Estado y Escalado
+        let history = []; 
+        let historyStep = -1; 
+        let currentTool = 'lapiz'; 
+        let isDrawing = false;
+        let cuadrillaVisible = true;
+        let planoVisible = false; 
+        
+        let itemToMove = null; 
+        let isMovingPlane = false; 
+        let planeOffsetX = 0; 
+        let planeOffsetY = 0; 
+        let lastMouseX = 0; 
+        let lastMouseY = 0; 
+
+        // Variables de ESCALADO (Matriz extendida)
+        const BASE_SCALES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+        let scaleIndexX = 3; 
+        let scaleIndexY = 3;
+        let scaleFactorX = BASE_SCALES[scaleIndexX];
+        let scaleFactorY = BASE_SCALES[scaleIndexY];
+
+        let startX, startY;
+        let parabolaPoints = []; 
+        let currentParabola = null; 
+
+        // Paleta y color activo
+        let activeColor = '#000080'; 
+        const colorSwatches = document.querySelectorAll('.color-swatch');
+
+        const tamanoSlider = document.getElementById('tamano');
+        const valorTamanoSpan = document.getElementById('valorTamano');
+        const toolButtons = document.querySelectorAll('.tool-button');
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        
+        // --- INICIALIZACIÓN DE LA PALETA ---
+        colorSwatches.forEach(swatch => {
+            swatch.addEventListener('click', () => {
+                activeColor = swatch.dataset.color;
+                colorSwatches.forEach(s => s.classList.remove('active'));
+                swatch.classList.add('active');
+            });
+        });
+
+        // 1. GESTIÓN DEL HISTORIAL
+        function saveHistory() {
+            const drawingsSnapshot = JSON.parse(JSON.stringify(history[historyStep] || []));
+            if (historyStep < history.length - 1) {
+                history = history.slice(0, historyStep + 1);
+            }
+            history.push(drawingsSnapshot);
+            historyStep++;
+            if (history.length > HISTORY_LIMIT) {
+                history.shift(); 
+                historyStep--;
+            }
+        }
+        
+        function undo() {
+            if (historyStep > 0) {
+                historyStep--;
+                redibujarPizarra();
+            }
+        }
+
+        function redo() {
+            if (historyStep < history.length - 1) {
+                historyStep++;
+                redibujarPizarra();
+            }
+        }
+        
+        // 2. FUNCIONES DE COORDENADAS Y ESCALADO
+        
+        function getOrigin() {
+            const rawCenterX = canvas.width / 2 + planeOffsetX;
+            const rawCenterY = canvas.height / 2 + planeOffsetY;
+            
+            const centerX = Math.round(rawCenterX / TAMANO_CELDA) * TAMANO_CELDA;
+            const centerY = Math.round(rawCenterY / TAMANO_CELDA) * TAMANO_CELDA;
+            return { x: centerX, y: centerY };
+        }
+
+        function formatCoordinate(value) {
+            const absValue = Math.abs(value);
+
+            if (Math.abs(value - Math.round(value)) < 0.001) {
+                if (absValue >= 1000000000) {
+                    return Math.round(value / 1000000000) + 'G'; 
+                }
+                if (absValue >= 1000000) {
+                    return Math.round(value / 1000000) + 'M'; 
+                }
+                if (absValue >= 1000) {
+                    return Math.round(value / 1000) + 'k'; 
+                }
+                return Math.round(value);
+            }
+            
+            return value.toFixed(1);
+        }
+
+        function getFormattedCoords(canvasX, canvasY) {
+            const origin = getOrigin();
+            
+            let cellX = (canvasX - origin.x) / TAMANO_CELDA;
+            let cellY = (origin.y - canvasY) / TAMANO_CELDA; 
+            
+            let unitX = cellX * scaleFactorX;
+            let unitY = cellY * scaleFactorY;
+            
+            unitX = Math.round(unitX * 2) / 2;
+            unitY = Math.round(unitY * 2) / 2;
+            
+            return {
+                x: formatCoordinate(unitX),
+                y: formatCoordinate(unitY),
+                drawX: origin.x + (unitX / scaleFactorX) * TAMANO_CELDA,
+                drawY: origin.y - (unitY / scaleFactorY) * TAMANO_CELDA
+            };
+        }
+        
+        function scaleX(direction) {
+            const newIndex = scaleIndexX + direction;
+            if (newIndex >= 0 && newIndex < BASE_SCALES.length) {
+                saveHistory();
+                scaleIndexX = newIndex;
+                scaleFactorX = BASE_SCALES[newIndex]; 
+                redibujarPizarra();
+            }
+        }
+        function scaleY(direction) {
+            const newIndex = scaleIndexY + direction;
+            if (newIndex >= 0 && newIndex < BASE_SCALES.length) {
+                saveHistory();
+                scaleIndexY = newIndex;
+                scaleFactorY = BASE_SCALES[newIndex]; 
+                redibujarPizarra();
+            }
+        }
+
+        // 3. FUNCIONES DE DIBUJO Y REDIBUJADO
+        
+        function aplicarEstilos(item) {
+            ctx.strokeStyle = item.color;
+            ctx.fillStyle = item.color;
+            ctx.lineWidth = item.size;
+            ctx.globalAlpha = item.alpha || 1.0;
+            
+            ctx.setLineDash([]); 
+
+            if (item.type === 'resaltador') {
+                ctx.globalAlpha = 0.4;
+            } else if (item.type === 'borrador') {
+                ctx.strokeStyle = CANVAS_BG_COLOR;
+            } else if (item.type === 'lapiz') {
+                ctx.lineWidth = Math.max(1, Math.round(item.size / 4));
+                ctx.globalAlpha = 0.8;
+            } else if (item.type === 'boligrafo') { 
+                ctx.lineWidth = Math.max(3, item.size);
+                ctx.globalAlpha = 1.0;
+            } else if (item.type === 'recta_discontinua') {
+                ctx.setLineDash([20, 15]); 
+            }
+        }
+        
+        function dibujarCuadricula() {
+            ctx.fillStyle = CANVAS_BG_COLOR;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (!cuadrillaVisible) return;
+
+            ctx.save();
+            ctx.strokeStyle = '#e9e9e9'; 
+            ctx.lineWidth = 1;
+
+            const origin = getOrigin();
+            const offsetX = (origin.x % TAMANO_CELDA + TAMANO_CELDA) % TAMANO_CELDA;
+            const offsetY = (origin.y % TAMANO_CELDA + TAMANO_CELDA) % TAMANO_CELDA;
+
+            for (let x = -offsetX; x <= canvas.width; x += TAMANO_CELDA) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+
+            for (let y = -offsetY; y <= canvas.height; y += TAMANO_CELDA) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function redibujarPizarra() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            dibujarCuadricula();
+            
+            const currentDrawings = history[historyStep] || [];
+
+            if (planoVisible) { 
+                _dibujarPlanoCartesiano_Interno(); 
+            }
+
+            currentDrawings.forEach(item => {
+                aplicarEstilos(item); 
+
+                if (['lapiz', 'boligrafo', 'resaltador', 'borrador'].includes(item.type)) {
+                    ctx.beginPath();
+                    ctx.moveTo(item.points[0].x, item.points[0].y);
+                    item.points.forEach(point => {
+                        ctx.lineTo(point.x, point.y);
+                    });
+                    ctx.stroke();
+                } else if (['recta_continua', 'recta_discontinua'].includes(item.type)) {
+                    ctx.beginPath();
+                    ctx.moveTo(item.startX, item.startY);
+                    ctx.lineTo(item.endX, item.endY);
+                    ctx.stroke();
+                } else if (item.type === 'circunferencia') { 
+                    const radius = Math.sqrt(Math.pow(item.endX - item.startX, 2) + Math.pow(item.endY - item.startY, 2));
+                    ctx.beginPath();
+                    ctx.arc(item.startX, item.startY, radius, 0, 2 * Math.PI);
+                    ctx.stroke();
+                } else if (item.type === 'elipse') { 
+                    const radiusX = Math.abs(item.endX - item.startX);
+                    const radiusY = Math.abs(item.endY - item.startY);
+                    ctx.beginPath();
+                    ctx.ellipse(item.startX, item.startY, radiusX, radiusY, 0, 0, 2 * Math.PI);
+                    ctx.stroke();
+                } else if (item.type === 'hiperbola') { // Hipérbola
+                    _dibujarHiperbola_Interno(item.startX, item.startY, item.endX, item.endY, item.color, item.size);
+                } else if (item.type === 'rectangulo') { 
+                    const width = item.endX - item.startX;
+                    const height = item.endY - item.startY;
+                    ctx.strokeRect(item.startX, item.startY, width, height);
+                } else if (item.type === 'texto') { 
+                    ctx.font = `${item.size * 5}px Roboto`; 
+                    ctx.fillText(item.text, item.x, item.y);
+                } else if (item.type === 'arco') { 
+                    const radius = Math.sqrt(Math.pow(item.endX - item.startX, 2) + Math.pow(item.endY - item.startY, 2));
+                    ctx.beginPath();
+                    ctx.arc(item.startX, item.startY, radius, 0, Math.PI * 1.5, false); 
+                    ctx.stroke();
+                } else if (item.type === 'punto') { 
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, Math.max(3, item.size), 0, 2 * Math.PI);
+                    ctx.fill();
+                    if (item.coordText) {
+                        ctx.save();
+                        ctx.fillStyle = item.color; 
+                        ctx.font = '14px Roboto';
+                        ctx.fillText(item.coordText, item.x + 10, item.y - 10);
+                        ctx.restore();
+                    }
+                } else if (item.type === 'parabola') { 
+                    _dibujarParabola_Interno(item.p1, item.p2, item.color, item.size);
+                }
+            });
+
+            // Previsualización de parábola
+            if (currentTool === 'parabola' && parabolaPoints.length === 1 && event) {
+                aplicarEstilos({type: 'parabola', color: activeColor, size: canvas.currentSize});
+                _dibujarParabola_Interno(parabolaPoints[0], {x: event.offsetX, y: event.offsetY}, activeColor, canvas.currentSize);
+            }
+            
+            ctx.globalAlpha = 1.0; 
+            ctx.setLineDash([]);
+        }
+        
+        // 4. LÓGICA PRINCIPAL DE EVENTOS
+
+        function setTool(toolName) {
+            if (currentTool === 'texto') {
+                textInput.style.display = 'none';
+                textInput.value = '';
+            }
+            
+            currentTool = toolName;
+            
+            parabolaPoints = [];
+            currentParabola = null;
+            itemToMove = null;
+            isMovingPlane = false;
+            isDrawing = false; 
+
+            toolButtons.forEach(btn => btn.classList.remove('active'));
+            const activeBtn = document.querySelector(`.tool-button[data-tool="${toolName}"]`) || 
+                              document.querySelector(`.tool-button[onclick*="${toolName}"]`);
+            if (activeBtn) activeBtn.classList.add('active');
+            
+            canvas.style.cursor = (currentTool === 'mover') ? 'grab' : 
+                                   (currentTool === 'texto' || currentTool === 'punto') ? 'default' : 'crosshair';
+
+            updateToolSettings(); 
+        }
+
+        // --- MANEJADORES DE EVENTOS UNIFICADOS ---
+
+        function onMouseDown(e) {
+            if (currentTool === 'mover') {
+                handleStartMove(e);
+                return;
+            }
+
+            if (currentTool === 'punto') {
+                handleClick(e); 
+                return;
+            }
+            if (currentTool === 'texto') {
+                handleClick(e);
+                return;
+            }
+
+            if (currentTool === 'parabola') {
+                if (parabolaPoints.length === 0) {
+                    parabolaPoints.push({ x: e.offsetX, y: e.offsetY });
+                    return;
+                } else if (parabolaPoints.length === 1) {
+                    saveHistory(); 
+                    history[historyStep].push({
+                        type: 'parabola',
+                        p1: parabolaPoints[0], 
+                        p2: { x: e.offsetX, y: e.offsetY }, 
+                        color: activeColor, 
+                        size: tamanoSlider.value
+                    });
+                    parabolaPoints = []; 
+                    currentParabola = null;
+                    redibujarPizarra();
+                    return; 
+                }
+            }
+            
+            if (!['punto', 'texto'].includes(currentTool)) {
+                saveHistory(); 
+            }
+            
+            isDrawing = true;
+            startX = e.offsetX;
+            startY = e.offsetY;
+            lastMouseX = e.offsetX;
+            lastMouseY = e.offsetY;
+            
+            const drawings = history[historyStep];
+
+            if (['lapiz', 'boligrafo', 'resaltador', 'borrador'].includes(currentTool)) {
+                const newDraw = {
+                    type: currentTool,
+                    color: activeColor, 
+                    size: tamanoSlider.value, 
+                    points: [{ x: startX, y: startY }]
+                };
+                drawings.push(newDraw);
+            }
+        }
+
+        function onMouseMove(e) {
+            if (currentTool === 'mover' && isDrawing) {
+                handleMoving(e);
+                return;
+            }
+            
+            if (isDrawing || (currentTool === 'parabola' && parabolaPoints.length === 1)) {
+                redibujarPizarra(); 
+
+                if (isDrawing) {
+                    const drawings = history[historyStep];
+                    
+                    if (['lapiz', 'boligrafo', 'resaltador', 'borrador'].includes(currentTool)) {
+                        if (drawings.length > 0) {
+                            drawings[drawings.length - 1].points.push({ x: e.offsetX, y: e.offsetY });
+                        }
+                    } 
+                    
+                    // --- Lógica de previsualización para Figuras Geométricas ---
+                    const isFigure = ['recta_continua', 'recta_discontinua', 'circunferencia', 'elipse', 'hiperbola', 'rectangulo', 'arco'].includes(currentTool);
+
+                    if (isFigure) {
+                        aplicarEstilos({
+                            type: currentTool,
+                            color: activeColor, 
+                            size: tamanoSlider.value 
+                        });
+                        
+                        const tempFig = {
+                            type: currentTool, startX, startY, endX: e.offsetX, endY: e.offsetY
+                        };
+                        
+                        ctx.beginPath();
+                        
+                        if (tempFig.type === 'recta_continua' || tempFig.type === 'recta_discontinua') {
+                            ctx.moveTo(startX, startY); ctx.lineTo(e.offsetX, e.offsetY);
+                        } 
+                        else if (tempFig.type === 'circunferencia') { 
+                            const radius = Math.sqrt(Math.pow(e.offsetX - startX, 2) + Math.pow(e.offsetY - startY, 2));
+                            ctx.arc(startX, startY, radius, 0, 2 * Math.PI);
+                        }
+                        else if (tempFig.type === 'elipse') { 
+                            const radiusX = Math.abs(e.offsetX - startX);
+                            const radiusY = Math.abs(e.offsetY - startY);
+                            ctx.ellipse(startX, startY, radiusX, radiusY, 0, 0, 2 * Math.PI);
+                        }
+                        else if (tempFig.type === 'hiperbola') {
+                             _dibujarHiperbola_Interno(startX, startY, e.offsetX, e.offsetY, activeColor, canvas.currentSize);
+                        }
+                        else if (tempFig.type === 'rectangulo') { 
+                            const width = e.offsetX - startX; const height = e.offsetY - startY;
+                            ctx.strokeRect(startX, startY, width, height); 
+                        } else if (tempFig.type === 'arco') { 
+                            const radius = Math.sqrt(Math.pow(e.offsetX - startX, 2) + Math.pow(e.endY - startY, 2));
+                            ctx.arc(startX, startY, radius, 0, Math.PI * 1.5, false);
+                        }
+                        
+                        ctx.stroke();
+                    }
+                }
+                
+                // Previsualización de parábola
+                if (currentTool === 'parabola' && parabolaPoints.length === 1) {
+                    aplicarEstilos({type: 'parabola', color: activeColor, size: canvas.currentSize});
+                    _dibujarParabola_Interno(parabolaPoints[0], {x: e.offsetX, y: e.offsetY}, activeColor, canvas.currentSize);
+                }
+            }
+        }
+
+
+        function onMouseUp(e) {
+            if (currentTool === 'mover' && isDrawing) {
+                handleEndMove();
+                return;
+            }
+
+            if (isDrawing) {
+                const drawings = history[historyStep];
+                const endX = e.offsetX;
+                const endY = e.offsetY;
+                const isGeometricFigure = ['recta_continua', 'recta_discontinua', 'circunferencia', 'elipse', 'hiperbola', 'rectangulo', 'arco'].includes(currentTool);
+
+                if (isGeometricFigure) {
+                    if (Math.abs(startX - endX) < 2 && Math.abs(startY - endY) < 2) {
+                        // El trazo libre (lapiz, etc.) NO se elimina.
+                    }
+                    else {
+                        drawings.push({
+                            type: currentTool,
+                            color: activeColor, 
+                            size: tamanoSlider.value, 
+                            startX: startX,
+                            startY: startY,
+                            endX: endX,
+                            endY: endY,
+                        });
+                    }
+                }
+            }
+            
+            isDrawing = false;
+            redibujarPizarra(); 
+        }
+
+        function handleClick(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (currentTool === 'punto') {
+                const coords = getFormattedCoords(x, y);
+                
+                saveHistory(); 
+                history[historyStep].push({
+                    type: 'punto',
+                    x: coords.drawX, 
+                    y: coords.drawY,
+                    color: activeColor, 
+                    size: tamanoSlider.value,
+                    coordText: `(${coords.x}, ${coords.y})` 
+                });
+                redibujarPizarra();
+            } else if (currentTool === 'texto') {
+                const workspaceRect = document.getElementById('workspace').getBoundingClientRect();
+                
+                textInput.style.display = 'block';
+                textInput.style.left = `${e.clientX - workspaceRect.left}px`;
+                textInput.style.top = `${e.clientY - workspaceRect.top}px`;
+                textInput.style.color = activeColor; 
+                textInput.style.borderColor = activeColor; 
+                textInput.focus();
+                
+                textInput.dataset.x = x;
+                textInput.dataset.y = y;
+            }
+        }
+
+        // 5. LÓGICA DE MOVIMIENTO Y ESCALADO
+
+        function isPointInPath(item, x, y) {
+            if (item.type === 'punto' || item.type === 'texto') {
+                const size = Math.max(15, item.size * 2);
+                return x > item.x - size && x < item.x + size && y > item.y - size && y < item.y + size;
+            }
+            if (item.startX !== undefined && item.endX !== undefined) {
+                 const minX = Math.min(item.startX, item.endX);
+                 const maxX = Math.max(item.startX, item.endX);
+                 const minY = Math.min(item.startY, item.endY);
+                 const maxY = Math.max(item.startY, item.endY);
+                 return x > minX - 10 && x < maxX + 10 && y > minY - 10 && y < maxY + 10;
+            }
+            if (item.type === 'parabola') {
+                const minX = Math.min(item.p1.x, item.p2.x);
+                const maxX = Math.max(item.p1.x, item.p2.x);
+                const minY = Math.min(item.p1.y, item.p2.y);
+                const maxY = Math.max(item.p1.y, item.p2.y);
+                return x > minX - 10 && x < maxX + 10 && y > minY - 10 && y < maxY + 10;
+            }
+            return false;
+        }
+
+        function handleStartMove(e) {
+            const x = e.offsetX;
+            const y = e.offsetY;
+            
+            const planeCenter = { x: getPlaneCenterX(), y: getPlaneCenterY() };
+            const isNearPlaneCenter = planoVisible && Math.abs(x - planeCenter.x) < 50 && Math.abs(y - planeCenter.y) < 50;
+
+            if (isNearPlaneCenter) {
+                isMovingPlane = true;
+                itemToMove = { type: 'plane' };
+                canvas.style.cursor = 'grabbing';
+            } else {
+                const drawings = history[historyStep] || [];
+                for (let i = drawings.length - 1; i >= 0; i--) {
+                    if (isPointInPath(drawings[i], x, y)) {
+                        itemToMove = drawings[i];
+                        canvas.style.cursor = 'grabbing';
+                        saveHistory(); 
+                        break;
+                    }
+                }
+            }
+
+            if (itemToMove) {
+                isDrawing = true; 
+                lastMouseX = x;
+                lastMouseY = y;
+            }
+        }
+
+        function handleMoving(e) {
+            const dx = e.offsetX - lastMouseX;
+            const dy = e.offsetY - lastMouseY;
+
+            if (isMovingPlane) {
+                 let rawNewX = getPlaneCenterX() + dx;
+                 let rawNewY = getPlaneCenterY() + dy;
+                 
+                 let snappedX = Math.round(rawNewX / TAMANO_CELDA) * TAMANO_CELDA;
+                 let snappedY = Math.round(rawNewY / TAMANO_CELDA) * TAMANO_CELDA;
+
+                 if (snappedX !== getPlaneCenterX() || snappedY !== getPlaneCenterY()) {
+                    setPlaneCenter(snappedX, snappedY);
+                 }
+            } else if (itemToMove) {
+                 if (itemToMove.points) { 
+                    itemToMove.points.forEach(p => { p.x += dx; p.y += dy; });
+                 } else if (itemToMove.startX !== undefined) { 
+                    itemToMove.startX += dx;
+                    itemToMove.startY += dy;
+                    itemToMove.endX += dx;
+                    itemToMove.endY += dy;
+                 } else if (itemToMove.type === 'punto' || itemToMove.type === 'texto') { 
+                    itemToMove.x += dx;
+                    itemToMove.y += dy;
+                 } else if (itemToMove.type === 'parabola') { 
+                    itemToMove.p1.x += dx;
+                    itemToMove.p1.y += dy;
+                    itemToMove.p2.x += dx;
+                    itemToMove.p2.y += dy;
+                 }
+            }
+            
+            lastMouseX = e.offsetX;
+            lastMouseY = e.offsetY;
+            redibujarPizarra();
+        }
+
+        function handleEndMove() {
+            isDrawing = false;
+            itemToMove = null;
+            isMovingPlane = false;
+            canvas.style.cursor = 'grab'; 
+        }
+
+
+        // 6. HERRAMIENTAS ESPECÍFICAS Y CONTROL DEL PLANO
+
+        function getPlaneCenterX() {
+             return Math.round(canvas.width / 2) + planeOffsetX;
+        }
+
+        function getPlaneCenterY() {
+             return Math.round(canvas.height / 2) + planeOffsetY;
+        }
+
+        function setPlaneCenter(x, y) {
+            planeOffsetX = x - Math.round(canvas.width / 2);
+            planeOffsetY = y - Math.round(canvas.height / 2);
+        }
+
+        // --- FUNCIONES DE DIBUJO DE CÓNICAS CORREGIDAS ---
+        
+        function _dibujarParabola_Interno(p1, p2, color, size) {
+            if (!p1 || !p2) { return; }
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = size;
+            
+            const vx = p1.x; // Vértice X
+            const vy = p1.y; // Vértice Y
+            const px = p2.x; // Punto de referencia X
+            const py = p2.y; // Punto de referencia Y
+            
+            const deltaY = py - vy; 
+            const deltaX = px - vx; 
+            
+            const isVertical = Math.abs(deltaY) >= Math.abs(deltaX);
+
+            const plotRange = 800; // Rango de dibujo extendido
+            const step = 2; 
+
+            ctx.beginPath();
+
+            if (isVertical) {
+                if (deltaY === 0) return; 
+                const factor4a = (deltaX * deltaX) / deltaY; 
+                
+                const startX_draw = vx - plotRange;
+                const endX_draw = vx + plotRange;
+                
+                ctx.moveTo(startX_draw, vy + (startX_draw - vx) * (startX_draw - vx) / factor4a);
+
+                for (let x = startX_draw + step; x <= endX_draw; x += step) {
+                    let y_calc = vy + (x - vx) * (x - vx) / factor4a;
+                    if (y_calc > -canvas.height && y_calc < canvas.height * 2) { 
+                        ctx.lineTo(x, y_calc);
+                    } else {
+                        ctx.moveTo(x, y_calc); 
+                    }
+                }
+            } else { // Horizontal
+                if (deltaX === 0) return; 
+                const factor4a = (deltaY * deltaY) / deltaX; 
+                
+                const startY_draw = vy - plotRange;
+                const endY_draw = vy + plotRange;
+                
+                ctx.moveTo(vx + (startY_draw - vy) * (startY_draw - vy) / factor4a, startY_draw);
+
+                for (let y = startY_draw + step; y <= endY_draw; y += step) {
+                    let x_calc = vx + (y - vy) * (y - vy) / factor4a;
+                    if (x_calc > -canvas.width && x_calc < canvas.width * 2) { 
+                        ctx.lineTo(x_calc, y);
+                    } else {
+                        ctx.moveTo(x_calc, y);
+                    }
+                }
+            }
+
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function _dibujarHiperbola_Interno(p1x, p1y, p2x, p2y, color, size) {
+            // p1: Centro (p1x, p1y)
+            // p2: Punto que define 'a' y 'b'
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = size;
+            
+            const centerX = p1x;
+            const centerY = p1y;
+            const dx_p2 = p2x - centerX;
+            const dy_p2 = p2y - centerY;
+
+            const isHorizontal = Math.abs(dx_p2) >= Math.abs(dy_p2);
+            
+            let a, b; 
+            const plotLimit = 1500; // Un límite más amplio para el dibujo
+            const step = 1; // Pasos más pequeños para mayor suavidad
+            
+            if (isHorizontal) {
+                a = Math.abs(dx_p2); 
+                b = Math.max(Math.abs(dy_p2), 10); // Valor mínimo para 'b'
+                if (a === 0) return;
+                
+                const factor_b2_a2 = (b * b) / (a * a);
+                
+                // Rama Izquierda
+                ctx.beginPath();
+                // Empezar desde el extremo inferior-izquierdo y subir
+                let currentX = centerX - a - plotLimit;
+                let y_val_start = Math.sqrt(factor_b2_a2 * ((currentX - centerX)*(currentX - centerX) - a*a));
+                if (!isNaN(y_val_start)) ctx.moveTo(currentX, centerY - y_val_start);
+
+                for (let x = currentX; x < centerX - a; x += step) {
+                    let y_val = Math.sqrt(factor_b2_a2 * ((x - centerX)*(x - centerX) - a*a));
+                    if (!isNaN(y_val)) ctx.lineTo(x, centerY - y_val);
+                }
+                // Continuar subiendo por el lado superior-izquierdo
+                for (let x = centerX - a; x >= currentX; x -= step) {
+                    let y_val = Math.sqrt(factor_b2_a2 * ((x - centerX)*(x - centerX) - a*a));
+                    if (!isNaN(y_val)) ctx.lineTo(x, centerY + y_val);
+                }
+                ctx.stroke();
+
+                // Rama Derecha
+                ctx.beginPath();
+                // Empezar desde el extremo inferior-derecho y subir
+                currentX = centerX + a + plotLimit;
+                y_val_start = Math.sqrt(factor_b2_a2 * ((currentX - centerX)*(currentX - centerX) - a*a));
+                if (!isNaN(y_val_start)) ctx.moveTo(currentX, centerY - y_val_start);
+
+                for (let x = currentX; x > centerX + a; x -= step) {
+                    let y_val = Math.sqrt(factor_b2_a2 * ((x - centerX)*(x - centerX) - a*a));
+                    if (!isNaN(y_val)) ctx.lineTo(x, centerY - y_val);
+                }
+                // Continuar subiendo por el lado superior-derecho
+                for (let x = centerX + a; x <= currentX; x += step) {
+                    let y_val = Math.sqrt(factor_b2_a2 * ((x - centerX)*(x - centerX) - a*a));
+                    if (!isNaN(y_val)) ctx.lineTo(x, centerY + y_val);
+                }
+                ctx.stroke();
+
+            } else { // Vertical: y^2/a^2 - x^2/b^2 = 1
+                 a = Math.abs(dy_p2); 
+                 b = Math.max(Math.abs(dx_p2), 10); 
+                 if (a === 0) return;
+                 
+                 const factor_a2_b2 = (a * a) / (b * b); // Para resolver para y en términos de x
+                 
+                 // Rama Inferior (y < centerY - a)
+                 ctx.beginPath();
+                 // Empezar desde el extremo inferior-izquierdo y ir a la derecha
+                 let currentY = centerY - a - plotLimit;
+                 let x_val_start = Math.sqrt(((currentY - centerY)*(currentY - centerY) / (a*a) - 1) * b*b);
+                 if (!isNaN(x_val_start)) ctx.moveTo(centerX - x_val_start, currentY);
+
+                 for (let y = currentY; y < centerY - a; y += step) {
+                     let x_val = Math.sqrt(((y - centerY)*(y - centerY) / (a*a) - 1) * b*b);
+                     if (!isNaN(x_val)) ctx.lineTo(centerX - x_val, y);
+                 }
+                 // Continuar hacia la izquierda por el lado inferior-derecho
+                 for (let y = centerY - a; y >= currentY; y -= step) {
+                     let x_val = Math.sqrt(((y - centerY)*(y - centerY) / (a*a) - 1) * b*b);
+                     if (!isNaN(x_val)) ctx.lineTo(centerX + x_val, y);
+                 }
+                 ctx.stroke();
+                 
+                 // Rama Superior (y > centerY + a)
+                 ctx.beginPath();
+                 // Empezar desde el extremo superior-derecho y ir a la izquierda
+                 currentY = centerY + a + plotLimit;
+                 x_val_start = Math.sqrt(((currentY - centerY)*(currentY - centerY) / (a*a) - 1) * b*b);
+                 if (!isNaN(x_val_start)) ctx.moveTo(centerX + x_val_start, currentY);
+
+                 for (let y = currentY; y > centerY + a; y -= step) {
+                     let x_val = Math.sqrt(((y - centerY)*(y - centerY) / (a*a) - 1) * b*b);
+                     if (!isNaN(x_val)) ctx.lineTo(centerX + x_val, y);
+                 }
+                 // Continuar hacia la derecha por el lado superior-izquierdo
+                 for (let y = centerY + a; y <= currentY; y += step) {
+                     let x_val = Math.sqrt(((y - centerY)*(y - centerY) / (a*a) - 1) * b*b);
+                     if (!isNaN(x_val)) ctx.lineTo(centerX - x_val, y);
+                 }
+                 ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+
+        function _dibujarPlanoCartesiano_Interno() {
+            const origin = getOrigin();
+            const centerX = origin.x;
+            const centerY = origin.y;
+            
+            ctx.save();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#343a40'; 
+            
+            ctx.beginPath();
+            ctx.moveTo(0, centerY); ctx.lineTo(canvas.width, centerY); ctx.stroke(); 
+            ctx.moveTo(centerX, 0); ctx.lineTo(centerX, canvas.height); ctx.stroke(); 
+
+            // Dibujar Marcas y Etiquetas de unidad (usando scaleFactor)
+            ctx.fillStyle = '#343a40';
+            ctx.font = '12px Roboto';
+            
+            // Marcas en el eje X
+            for (let x = centerX + TAMANO_CELDA; x <= canvas.width; x += TAMANO_CELDA) {
+                const unit = (x - centerX) / TAMANO_CELDA * scaleFactorX;
+                ctx.fillText(formatCoordinate(unit), x + 2, centerY + 15);
+                ctx.moveTo(x, centerY - 3); ctx.lineTo(x, centerY + 3); ctx.stroke();
+            }
+            for (let x = centerX - TAMANO_CELDA; x >= 0; x -= TAMANO_CELDA) {
+                const unit = (x - centerX) / TAMANO_CELDA * scaleFactorX;
+                ctx.fillText(formatCoordinate(unit), x + 2, centerY + 15);
+                ctx.moveTo(x, centerY - 3); ctx.lineTo(x, centerY + 3); ctx.stroke();
+            }
+
+            // Marcas en el eje Y
+            for (let y = centerY - TAMANO_CELDA; y >= 0; y -= TAMANO_CELDA) {
+                const unit = (centerY - y) / TAMANO_CELDA * scaleFactorY;
+                ctx.fillText(formatCoordinate(unit), centerX + 5, y + 5);
+                ctx.moveTo(centerX - 3, y); ctx.lineTo(centerX + 3, y); ctx.stroke();
+            }
+            for (let y = centerY + TAMANO_CELDA; y <= canvas.height; y += TAMANO_CELDA) {
+                const unit = (centerY - y) / TAMANO_CELDA * scaleFactorY;
+                ctx.fillText(formatCoordinate(unit), centerX + 5, y + 5);
+                ctx.moveTo(centerX - 3, y); ctx.lineTo(centerX + 3, y); ctx.stroke();
+            }
+
+            // Etiquetas X, Y, 0
+            ctx.font = '16px Roboto';
+            ctx.fillText('X', canvas.width - 20, centerY - 10);
+            ctx.fillText('Y', centerX + 10, 20);
+            ctx.fillText('0', centerX - 15, centerY + 15);
+            
+            ctx.restore();
+        }
+
+        function alternarPlanoCartesiano() {
+            planoVisible = !planoVisible; 
+            
+            if (!planoVisible) {
+                scaleFactorX = 1;
+                scaleFactorY = 1;
+                planeOffsetX = 0;
+                planeOffsetY = 0;
+                scaleIndexX = 3;
+                scaleIndexY = 3;
+            }
+
+            redibujarPizarra(); 
+        }
+
+        function limpiarPizarra() {
+            saveHistory(); 
+            history[historyStep] = []; 
+            redibujarPizarra(); 
+        }
+        
+        function updateToolSettings() {
+            valorTamanoSpan.textContent = tamanoSlider.value;
+            canvas.currentSize = parseInt(tamanoSlider.value);
+            canvas.currentAlpha = 1.0;
+        }
+
+        function descargarPizarra() {
+            const dataURL = canvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = 'pizarra_matematica_avanzada.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // 7. ASIGNACIÓN DE EVENTOS
+        canvas.addEventListener('mousedown', onMouseDown);
+        canvas.addEventListener('mousemove', onMouseMove);
+        canvas.addEventListener('mouseup', onMouseUp);
+        canvas.addEventListener('mouseout', onMouseUp); 
+
+        textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                if (textInput.value.trim() !== '') {
+                    saveHistory(); 
+                    const drawings = history[historyStep];
+                    drawings.push({
+                        type: 'texto',
+                        text: textInput.value,
+                        x: parseFloat(textInput.dataset.x),
+                        y: parseFloat(textInput.dataset.y) + 20, 
+                        color: activeColor, 
+                        size: tamanoSlider.value 
+                    });
+                    redibujarPizarra();
+                }
+                textInput.value = '';
+                textInput.style.display = 'none';
+                setTool(currentTool); 
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) { 
+                if (e.key === 'z' || e.key === 'Z') {
+                    e.preventDefault();
+                    undo();
+                } else if (e.key === 'y' || e.key === 'Y') {
+                    e.preventDefault();
+                    redo();
+                }
+            }
+        });
+        
+        // 8. Inicialización
+        
+        history.push([]); 
+        historyStep = 0; 
+        setTool('lapiz'); 
+    </script>
+</body>
+</html>
